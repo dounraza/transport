@@ -37,9 +37,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       qc.setQueryData(["me"], user);
     },
     async logout() {
-      await post("auth/logout", {});
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
-      qc.setQueryData(["me"], null);
+      try {
+        await post("auth/logout", {});
+      } finally {
+        qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+        qc.setQueryData(["me"], null);
+      }
     },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
