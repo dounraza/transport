@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    @apply bg-neutral-100 text-neutral-900 antialiased;
+    overflow-x: hidden;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl bg-white shadow-sm ring-1 ring-black/5;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-brand text-white hover:bg-brand-dark;
+  }
+  .btn-ghost {
+    @apply btn bg-white text-neutral-700 ring-1 ring-neutral-200 hover:bg-neutral-50;
+  }
+  .input {
+    @apply w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-neutral-700;
+  }
+  .table-base {
+    @apply w-full text-left text-sm;
+  }
+  .table-base th {
+    @apply whitespace-nowrap border-b border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-neutral-500;
+  }
+  .table-base td {
+    @apply whitespace-nowrap border-b border-neutral-100 px-4 py-3;
+  }
+}
+
+/*
+ * Compatibilité mobile : un contenu large (tableau, calendrier, matrice) ne doit jamais élargir
+ * la page. Les cellules de grille et les cartes peuvent rétrécir, et un tableau posé directement
+ * dans une carte défile horizontalement à l'intérieur de celle-ci.
+ */
+@layer base {
+  main .grid > *,
+  main .card {
+    min-width: 0;
+  }
+  main .card,
+  main .input,
+  main .btn {
+    max-width: 100%;
+  }
+  .card:has(> .table-base) {
+    overflow-x: auto;
+  }
+  img,
+  svg,
+  video {
+    max-width: 100%;
+  }
+}
