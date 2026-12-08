@@ -5,7 +5,12 @@ export class ApiError extends Error {
 }
 
 export async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
-  const apiOrigin = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+  // En production, les appels passent par le proxy Vercel `/api` afin de
+  // conserver les cookies de session sans dépendre de la configuration CORS
+  // du backend Render. En développement, on peut utiliser VITE_API_URL.
+  const apiOrigin = import.meta.env.PROD
+    ? ""
+    : ((import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "");
   const res = await fetch(`${apiOrigin}/api/${path}`, {
     credentials: "include",
     ...init,
