@@ -1,15 +1,11 @@
 {
   "name": "cpp-transport",
   "private": true,
-  "workspaces": ["server", "web"],
+  "workspaces": ["web"],
   "scripts": {
     "db:up": "docker compose up -d db",
-    "dev": "npm run dev --workspace server & npm run dev --workspace web",
-    "dev:server": "npm run dev --workspace server",
+    "dev": "npm run dev --workspace web",
     "dev:web": "npm run dev --workspace web",
-    "start": "node server/dist/index.js",
-    "migrate:parse": "npm run migrate:parse --workspace server",
-    "build": "npm run build --workspace server && npm run build --workspace web",
-    "test": "npm test --workspace server"
+    "build": "npm run build --workspace web"
   }
 }
