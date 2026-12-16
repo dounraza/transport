@@ -346,6 +346,8 @@ Base : /api/public/v1   ·   JSON   ·   erreurs : { "error": "message" }
 GET  /moi                                 tiers, coopératives, limites, appels du jour
 GET  /villes                              villes desservies (code, nom, région)
 GET  /trajets?depart=TNR                  destinations au départ d'une ville
+GET  /cooperatives                        cooperatives actives de type taxi-brousse accessibles
+GET  /cooperatives/{cooperativeId}/lignes lignes taxi-brousse actives d'une cooperative
 GET  /disponibilites?depart=TNR&arrivee=WFI&date=AAAA-MM-JJ
      [&places=2&clim=1&classe=ECONOMIQUE|STANDARD|VIP&confortPlus=1]
 GET  /departs/{departureId}/plan          sièges libres, tarifs, options, arrêts, modes de paiement
@@ -368,13 +370,14 @@ En-têtes de réponse : X-RateLimit-Limit, X-RateLimit-Remaining, X-Quota-Restan
 /** Console de test : appelle l'API publique avec une clé saisie, comme le ferait le site tiers. */
 export function Console() {
   const [cle, setCle] = useState("");
-  const [route, setRoute] = useState<"moi" | "villes" | "trajets" | "disponibilites" | "reservations">("disponibilites");
-  const [req, setReq] = useState({ depart: "TNR", arrivee: "WFI", date: isoDay(new Date(Date.now() + 2 * 86400000)) });
+  const [route, setRoute] = useState<"moi" | "cooperatives" | "lignes" | "villes" | "trajets" | "disponibilites" | "reservations">("disponibilites");
+  const [req, setReq] = useState({ depart: "TNR", arrivee: "WFI", date: isoDay(new Date(Date.now() + 2 * 86400000)), cooperativeId: "" });
   const [res, setRes] = useState<{ status: number; ms: number; body: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const url = () => {
     if (route === "trajets") return `trajets?depart=${encodeURIComponent(req.depart)}`;
     if (route === "disponibilites") return `disponibilites?depart=${encodeURIComponent(req.depart)}&arrivee=${encodeURIComponent(req.arrivee)}&date=${req.date}`;
+    if (route === "lignes") return `cooperatives/${encodeURIComponent(req.cooperativeId)}/lignes`;
     return route;
   };
   async function tester() {
@@ -400,6 +403,8 @@ export function Console() {
         <input className="input font-mono text-xs" placeholder="X-API-Key : cpp_…" aria-label="Clé d'API" value={cle} onChange={(e) => setCle(e.target.value)} required />
         <select className="input" aria-label="Point d'accès" value={route} onChange={(e) => setRoute(e.target.value as typeof route)}>
           <option value="moi">GET /moi</option>
+          <option value="cooperatives">GET /cooperatives</option>
+          <option value="lignes">GET /cooperatives/&#123;id&#125;/lignes</option>
           <option value="villes">GET /villes</option>
           <option value="trajets">GET /trajets</option>
           <option value="disponibilites">GET /disponibilites</option>
@@ -412,6 +417,7 @@ export function Console() {
             {route === "disponibilites" && <input type="date" className="input" aria-label="Date" value={req.date} onChange={(e) => setReq({ ...req, date: e.target.value })} />}
           </div>
         )}
+        {route === "lignes" && <input className="input font-mono text-xs" aria-label="Identifiant de la coopérative" placeholder="ID de la coopérative" value={req.cooperativeId} onChange={(e) => setReq({ ...req, cooperativeId: e.target.value })} required />}
         <button className="btn-primary w-full" disabled={busy}><Play className="h-4 w-4" /> Envoyer GET /{url().split("?")[0]}</button>
       </form>
       {res && (
