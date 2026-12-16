@@ -348,6 +348,8 @@ GET  /villes                              villes desservies (code, nom, région)
 GET  /trajets?depart=TNR                  destinations au départ d'une ville
 GET  /cooperatives                        cooperatives actives de type taxi-brousse accessibles
 GET  /cooperatives/{cooperativeId}/lignes lignes taxi-brousse actives d'une cooperative
+GET  /chauffeurs?type=CHAUFFEUR|RECEVEUR   chauffeurs ou receveurs accessibles
+GET  /vehicules                            véhicules accessibles
 GET  /disponibilites?depart=TNR&arrivee=WFI&date=AAAA-MM-JJ
      [&places=2&clim=1&classe=ECONOMIQUE|STANDARD|VIP&confortPlus=1]
 GET  /departs/{departureId}/plan          sièges libres, tarifs, options, arrêts, modes de paiement
@@ -370,14 +372,15 @@ En-têtes de réponse : X-RateLimit-Limit, X-RateLimit-Remaining, X-Quota-Restan
 /** Console de test : appelle l'API publique avec une clé saisie, comme le ferait le site tiers. */
 export function Console() {
   const [cle, setCle] = useState("");
-  const [route, setRoute] = useState<"moi" | "cooperatives" | "lignes" | "villes" | "trajets" | "disponibilites" | "reservations">("disponibilites");
-  const [req, setReq] = useState({ depart: "TNR", arrivee: "WFI", date: isoDay(new Date(Date.now() + 2 * 86400000)), cooperativeId: "" });
+  const [route, setRoute] = useState<"moi" | "cooperatives" | "lignes" | "villes" | "trajets" | "disponibilites" | "chauffeurs" | "vehicules" | "reservations">("disponibilites");
+  const [req, setReq] = useState({ depart: "TNR", arrivee: "WFI", date: isoDay(new Date(Date.now() + 2 * 86400000)), cooperativeId: "", typeChauffeur: "CHAUFFEUR" });
   const [res, setRes] = useState<{ status: number; ms: number; body: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const url = () => {
     if (route === "trajets") return `trajets?depart=${encodeURIComponent(req.depart)}`;
     if (route === "disponibilites") return `disponibilites?depart=${encodeURIComponent(req.depart)}&arrivee=${encodeURIComponent(req.arrivee)}&date=${req.date}`;
     if (route === "lignes") return `cooperatives/${encodeURIComponent(req.cooperativeId)}/lignes`;
+    if (route === "chauffeurs") return `chauffeurs?type=${req.typeChauffeur}`;
     return route;
   };
   async function tester() {
@@ -408,6 +411,8 @@ export function Console() {
           <option value="villes">GET /villes</option>
           <option value="trajets">GET /trajets</option>
           <option value="disponibilites">GET /disponibilites</option>
+          <option value="chauffeurs">GET /chauffeurs</option>
+          <option value="vehicules">GET /vehicules</option>
           <option value="reservations">GET /reservations</option>
         </select>
         {(route === "trajets" || route === "disponibilites") && (
@@ -418,6 +423,7 @@ export function Console() {
           </div>
         )}
         {route === "lignes" && <input className="input font-mono text-xs" aria-label="Identifiant de la coopérative" placeholder="ID de la coopérative" value={req.cooperativeId} onChange={(e) => setReq({ ...req, cooperativeId: e.target.value })} required />}
+        {route === "chauffeurs" && <select className="input" aria-label="Type de personne" value={req.typeChauffeur} onChange={(e) => setReq({ ...req, typeChauffeur: e.target.value })}><option value="CHAUFFEUR">Chauffeurs</option><option value="RECEVEUR">Receveurs</option></select>}
         <button className="btn-primary w-full" disabled={busy}><Play className="h-4 w-4" /> Envoyer GET /{url().split("?")[0]}</button>
       </form>
       {res && (
