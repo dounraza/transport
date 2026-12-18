@@ -22,7 +22,7 @@ export function OngletVersements({ qs, coopId }: { qs: string; coopId: string })
   const [nb, setNb] = useState(15);
   const [canal, setCanal] = useState<CanalSimu>("GARE");
   const [vehiculeId, setVehiculeId] = useState("");
-  const vehs = useQuery({ queryKey: ["vehicules", "simu", coopId], queryFn: () => api<{ items: { id: string; numero: string }[] }>(`vehicules?pageSize=100${qs ? `&${qs.slice(1)}` : ""}`) });
+  const vehs = useQuery({ queryKey: ["vehicules", "simu", coopId, 1, 100], queryFn: () => api<{ items: { id: string; numero: string }[] }>(`vehicules?page=1&pageSize=100${qs ? `&${qs.slice(1)}` : ""}`) });
 
   const rythme = (v: Versement) =>
     v.frequence === "HEBDOMADAIRE" ? `Chaque ${JOURS_SEMAINE[v.jour ?? 0] ?? "?"}` : v.frequence === "MENSUEL" ? `Le ${v.jour} du mois` : FREQ_LABEL[v.frequence];

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { api, del, post } from "../../api";
+import { useAuth } from "../../auth";
 import { Badge, Modal, QueryState } from "../../components/ui";
 import type { Personne } from "./EquipePage";
 
@@ -81,8 +82,10 @@ export function IndisposPanel({ coop, personnes, titulaire }: { coop: boolean; p
 
 function AjoutIndispo({ coop, personnes, titulaire, onClose }: { coop: boolean; personnes: Personne[]; titulaire?: { type: string; id: string; nom: string }; onClose: () => void }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
   const types = useQuery({ queryKey: ["equipe", "types"], queryFn: () => api<TypeIndispo[]>("indisponibilites/types") });
-  const vehicules = useQuery({ queryKey: ["vehicules", "liste-indispo"], queryFn: () => api<{ items: { id: string; numero: string }[] }>("vehicules?pageSize=100"), enabled: coop && !titulaire });
+  const cooperativeId = user?.role === "ADMIN" ? "" : user?.cooperativeId ?? "";
+  const vehicules = useQuery({ queryKey: ["vehicules", "liste-indispo", cooperativeId, 1, 100], queryFn: () => api<{ items: { id: string; numero: string }[] }>(`vehicules?page=1&pageSize=100&cooperativeId=${encodeURIComponent(cooperativeId)}`), enabled: coop && !titulaire });
   const demain = new Date(Date.now() + 86400000);
   demain.setHours(8, 0, 0, 0);
   const [f, setF] = useState({ cible: titulaire?.type === "VEHICULE" ? "VEHICULE" : "PERSONNE", qui: titulaire ? `${titulaire.type}:${titulaire.id}` : "", typeIndispoId: "", titre: "", debut: isoLocal(demain), fin: isoLocal(new Date(demain.getTime() + 9 * 3600000)) });

@@ -12,7 +12,11 @@ export function OngletEquipe({ f, canEdit }: { f: Fiche; canEdit: boolean }) {
   const [nom, setNom] = useState("");
   const [telephone, setTelephone] = useState("");
   const [err, setErr] = useState("");
-  const chauffeurs = useQuery({ queryKey: ["chauffeurs", "all"], queryFn: () => api<Paged<Chauffeur>>("chauffeurs?pageSize=100"), enabled: canEdit });
+  const chauffeurs = useQuery({
+    queryKey: ["chauffeurs", f.cooperative.id, 1, 100],
+    queryFn: () => api<Paged<Chauffeur>>(`chauffeurs?cooperativeId=${encodeURIComponent(f.cooperative.id)}&page=1&pageSize=100`),
+    enabled: canEdit && Boolean(f.cooperative.id),
+  });
 
   const add = useMutation({
     mutationFn: () => post(`v2/vehicules/${f.id}/equipe`, role === "AIDE" ? { role, nom, telephone: telephone || null } : { role, chauffeurId }),

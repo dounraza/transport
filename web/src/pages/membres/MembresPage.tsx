@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, LayoutGrid, List, Phone, Plus, Search } from "lucide-react";
-import { api } from "../../api";
+import { api, type Chauffeur, type Paged } from "../../api";
 import { useAuth } from "../../auth";
-import { Badge, Modal, PageHeader, QueryState, useDebounced } from "../../components/ui";
+import { Badge, Modal, PageHeader, Pager, QueryState, useDebounced } from "../../components/ui";
 import { EpassBadge } from "./EpassCard";
 import { MembreForm } from "./MembreForm";
 import { CONFIG, FONCTION_LABEL, STATUT_LABEL, initiales, membreFileUrl, nomComplet, type MembreResume, type TypeMembre } from "./types";
@@ -43,13 +43,19 @@ export function MembresPage() {
   const [filtre, setFiltre] = useState<"" | "sansCarte" | "alertes">("");
   const [creer, setCreer] = useState(false);
   const [info, setInfo] = useState("");
+  const [page, setPage] = useState(1);
+  const [coopSelection, setCoopSelection] = useState("");
   const q = useDebounced(search);
+  const admin = user?.role === "ADMIN";
+  const coops = useQuery({ queryKey: ["membre-cooperatives"], queryFn: () => api<{ id: string; name: string }[]>("coop-v2/cooperatives"), enabled: admin, staleTime: Infinity });
+  const cooperativeId = admin ? coopSelection : user?.cooperativeId ?? "";
 
   useEffect(() => {
     setFonction("");
     setFiltre("");
     setSearch("");
     setInfo("");
+    setPage(1);
   }, [t]);
   useEffect(() => {
     try {
@@ -59,8 +65,27 @@ export function MembresPage() {
     }
   }, [vue]);
 
-  const list = useQuery({ queryKey: ["membres", t, q, fonction], queryFn: () => api<MembreResume[]>(`membres/${t}?search=${encodeURIComponent(q)}&fonction=${fonction}`) });
-  const all = list.data ?? [];
+  useEffect(() => {
+    if (admin && !coopSelection && coops.data?.[0]?.id) setCoopSelection(coops.data[0].id);
+  }, [admin, coopSelection, coops.data]);
+  useEffect(() => {
+    setPage(1);
+  }, [q, fonction]);
+
+  const list = useQuery({
+    queryKey: ["membres", t, q, fonction, cooperativeId, page],
+    queryFn: async () => {
+      if (t === "chauffeurs") {
+        const r = await api<Paged<Chauffeur>>(`chauffeurs?cooperativeId=${encodeURIComponent(cooperativeId)}&search=${encodeURIComponent(q)}&page=${page}&pageSize=20`);
+        const items = r.items.map((m) => ({ ...m, fonction: (m as Chauffeur & { fonction?: string }).fonction ?? "CHAUFFEUR", photo: null, actif: m.statut === "ACTIF", resume: m.numeroPermis ? `Permis ${m.numeroPermis}` : "Aucun permis renseigné", indicateur: 0, indicateurLibelle: "", lieu: null, epass: null, documentsAlertes: 0 }));
+        return { items, total: r.total, page: r.page, pageSize: r.pageSize };
+      }
+      const items = await api<MembreResume[]>(`membres/${t}?search=${encodeURIComponent(q)}&fonction=${fonction}`);
+      return { items, total: items.length, page: 1, pageSize: items.length || 1 };
+    },
+    enabled: t !== "chauffeurs" || !admin || Boolean(cooperativeId),
+  });
+  const all = (list.data?.items ?? []).filter((m) => !fonction || m.fonction === fonction);
   const items = all.filter((m) => (filtre === "sansCarte" ? !m.epass : filtre === "alertes" ? m.documentsAlertes > 0 : true));
   const open = (m: MembreResume) => navigate(`/membres/${t}/${m.id}`);
 
@@ -85,6 +110,13 @@ export function MembresPage() {
           )
         }
       />
+      {(admin || user?.cooperativeId) && t === "chauffeurs" && (
+        <label className="mb-4 flex max-w-md flex-col text-sm font-semibold">Coopérative
+          <select className="input mt-1" value={cooperativeId} disabled={!admin} onChange={(e) => { setCoopSelection(e.target.value); setPage(1); }}>
+            {admin ? coops.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>) : <option value={user?.cooperativeId ?? ""}>{user?.cooperativeName ?? "Ma coopérative"}</option>}
+          </select>
+        </label>
+      )}
       {info && <p role="status" className="mb-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{info}</p>}
 
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -181,6 +213,8 @@ export function MembresPage() {
           </div>
         )}
       </QueryState>
+
+      {t === "chauffeurs" && list.data && <div className="card mt-4"><Pager page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={setPage} /></div>}
 
       {creer && (
         <Modal title={`Ajouter un ${cfg.singulier}`} onClose={() => setCreer(false)}>

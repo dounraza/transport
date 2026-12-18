@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Bus, CalendarClock, LayoutGrid, List, Search, UserRound } from "lucide-react";
 import { api } from "../../api";
+import { useAuth } from "../../auth";
 import { DocDot, PageHeader, Pager, QueryState, StatutBadge, useDebounced } from "../../components/ui";
 import { fileUrl, type ListeV2, type VehiculeResume } from "./types";
 import { FiltreActivite } from "../../components/FiltreActivite";
@@ -21,6 +22,7 @@ function readVue(): Vue {
 
 export function VehiculesV2Page() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [vue, setVue] = useState<Vue>(readVue);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -29,6 +31,15 @@ export function VehiculesV2Page() {
   const [papiersKo, setPapiersKo] = useState(false);
   const [sort, setSort] = useState("numero");
   const [activite, setActivite] = useState<LigneType | "">("");
+  const admin = user?.role === "ADMIN";
+  const [coopSelection, setCoopSelection] = useState("");
+  const coops = useQuery({
+    queryKey: ["vehicle-cooperatives"],
+    queryFn: () => api<{ id: string; name: string }[]>("coop-v2/cooperatives"),
+    enabled: admin,
+    staleTime: Infinity,
+  });
+  const cooperativeId = admin ? coopSelection : user?.cooperativeId ?? "";
   const q = useDebounced(search);
 
   useEffect(() => {
@@ -39,14 +50,19 @@ export function VehiculesV2Page() {
     }
   }, [vue]);
 
+  useEffect(() => {
+    if (admin && !coopSelection && coops.data?.[0]?.id) setCoopSelection(coops.data[0].id);
+  }, [admin, coopSelection, coops.data]);
+
   const models = useQuery({ queryKey: ["vehicle-models"], queryFn: () => api<{ id: string; name: string }[]>("vehicle-models"), staleTime: Infinity });
   const list = useQuery({
-    queryKey: ["v2", "vehicules", page, q, statut, modeleId, papiersKo, sort, vue, activite],
+    queryKey: ["v2", "vehicules", cooperativeId, page, q, statut, modeleId, papiersKo, sort, vue, activite],
     queryFn: () =>
       api<ListeV2>(
-        `v2/vehicules?page=${page}&pageSize=${vue === "cartes" ? 12 : 15}&search=${encodeURIComponent(q)}&statut=${statut}&modeleId=${modeleId}&sort=${sort}${papiersKo ? "&papiers=KO" : ""}${activite ? `&activite=${activite}` : ""}`,
+        `v2/vehicules?page=${page}&pageSize=${vue === "cartes" ? 12 : 15}&cooperativeId=${encodeURIComponent(cooperativeId)}&search=${encodeURIComponent(q)}&statut=${statut}&modeleId=${modeleId}&sort=${sort}${papiersKo ? "&papiers=KO" : ""}${activite ? `&activite=${activite}` : ""}`,
       ),
     placeholderData: keepPreviousData,
+    enabled: !admin || Boolean(cooperativeId),
   });
   const s = list.data?.synthese;
   const open = (v: VehiculeResume) => navigate(`/vehicules/${v.id}`);
@@ -67,6 +83,14 @@ export function VehiculesV2Page() {
   return (
     <>
       <PageHeader title="Véhicules" subtitle="Flotte de la coopérative : cliquez sur un véhicule pour ouvrir sa fiche complète" />
+      {(admin || user?.cooperativeId) && (
+        <label className="mb-4 flex max-w-md flex-col text-sm font-semibold">
+          Coopérative
+          <select className="input mt-1" value={cooperativeId} disabled={!admin} onChange={(e) => { setCoopSelection(e.target.value); setPage(1); }}>
+            {admin ? coops.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>) : <option value={user?.cooperativeId ?? ""}>{user?.cooperativeName ?? "Ma coopérative"}</option>}
+          </select>
+        </label>
+      )}
       <FiltreActivite className="mb-4" value={activite} onChange={(v) => reset(() => setActivite(v))} />
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">

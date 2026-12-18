@@ -373,14 +373,16 @@ En-têtes de réponse : X-RateLimit-Limit, X-RateLimit-Remaining, X-Quota-Restan
 export function Console() {
   const [cle, setCle] = useState("");
   const [route, setRoute] = useState<"moi" | "cooperatives" | "lignes" | "villes" | "trajets" | "disponibilites" | "chauffeurs" | "vehicules" | "reservations">("disponibilites");
-  const [req, setReq] = useState({ depart: "TNR", arrivee: "WFI", date: isoDay(new Date(Date.now() + 2 * 86400000)), cooperativeId: "", typeChauffeur: "CHAUFFEUR" });
+  const [req, setReq] = useState({ depart: "TNR", arrivee: "WFI", date: isoDay(new Date(Date.now() + 2 * 86400000)), cooperativeId: "", typeChauffeur: "CHAUFFEUR", page: 1, taille: 20 });
+  const coops = useQuery({ queryKey: ["api-console-cooperatives"], queryFn: () => api<{ id: string; name: string }[]>("coop-v2/cooperatives"), staleTime: Infinity });
   const [res, setRes] = useState<{ status: number; ms: number; body: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const url = () => {
     if (route === "trajets") return `trajets?depart=${encodeURIComponent(req.depart)}`;
     if (route === "disponibilites") return `disponibilites?depart=${encodeURIComponent(req.depart)}&arrivee=${encodeURIComponent(req.arrivee)}&date=${req.date}`;
     if (route === "lignes") return `cooperatives/${encodeURIComponent(req.cooperativeId)}/lignes`;
-    if (route === "chauffeurs") return `chauffeurs?type=${req.typeChauffeur}`;
+    if (route === "chauffeurs") return `chauffeurs?type=${req.typeChauffeur}${req.cooperativeId ? `&cooperativeId=${encodeURIComponent(req.cooperativeId)}` : ""}&page=${req.page}&taille=${req.taille}`;
+    if (route === "vehicules") return `vehicules${req.cooperativeId ? `?cooperativeId=${encodeURIComponent(req.cooperativeId)}&page=${req.page}&taille=${req.taille}` : `?page=${req.page}&taille=${req.taille}`}`;
     return route;
   };
   async function tester() {
@@ -423,7 +425,17 @@ export function Console() {
           </div>
         )}
         {route === "lignes" && <input className="input font-mono text-xs" aria-label="Identifiant de la coopérative" placeholder="ID de la coopérative" value={req.cooperativeId} onChange={(e) => setReq({ ...req, cooperativeId: e.target.value })} required />}
-        {route === "chauffeurs" && <select className="input" aria-label="Type de personne" value={req.typeChauffeur} onChange={(e) => setReq({ ...req, typeChauffeur: e.target.value })}><option value="CHAUFFEUR">Chauffeurs</option><option value="RECEVEUR">Receveurs</option></select>}
+        {(route === "chauffeurs" || route === "vehicules") && (
+          <div className="grid grid-cols-3 gap-2">
+            {route === "chauffeurs" && <label className="text-xs text-neutral-500">Type de personne<select className="input mt-1" aria-label="Type de personne" value={req.typeChauffeur} onChange={(e) => setReq({ ...req, typeChauffeur: e.target.value })}><option value="CHAUFFEUR">Chauffeurs</option><option value="RECEVEUR">Receveurs</option></select></label>}
+            <label className="text-xs text-neutral-500">Coopérative<select className="input mt-1" aria-label="Coopérative" value={req.cooperativeId} onChange={(e) => setReq({ ...req, cooperativeId: e.target.value, page: 1 })}>
+              <option value="">Toutes les coopératives</option>
+              {coops.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></label>
+            <label className="text-xs text-neutral-500">Numéro de page<input type="number" min={1} className="input mt-1" aria-label="Page" value={req.page} onChange={(e) => setReq({ ...req, page: Math.max(1, Number(e.target.value) || 1) })} /></label>
+            <label className="text-xs text-neutral-500">Éléments par page<input type="number" min={1} max={100} className="input mt-1" aria-label="Taille de page" value={req.taille} onChange={(e) => setReq({ ...req, taille: Math.min(100, Math.max(1, Number(e.target.value) || 1)), page: 1 })} /></label>
+          </div>
+        )}
         <button className="btn-primary w-full" disabled={busy}><Play className="h-4 w-4" /> Envoyer GET /{url().split("?")[0]}</button>
       </form>
       {res && (
