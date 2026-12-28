@@ -11,7 +11,7 @@ const d10 = (value?: string | { iso?: string } | null) => {
 };
 
 /** Formulaire de création / modification d'un membre (champs selon le type). */
-export function MembreForm({ type, membre, onDone, equipes = [] }: { type: TypeMembre; membre?: MembreFiche; onDone: (id: string) => void; equipes?: string[] }) {
+export function MembreForm({ type, membre, onDone, equipes = [], cooperativeId }: { type: TypeMembre; membre?: MembreFiche; onDone: (id: string) => void; equipes?: string[]; cooperativeId?: string }) {
   const perso = type === "personnel";
   const cfg = CONFIG[type];
   const [f, setF] = useState<Record<string, string>>({
@@ -49,6 +49,7 @@ export function MembreForm({ type, membre, onDone, equipes = [] }: { type: TypeM
       else if (perso) body = { nom: f.nom, prenom: n(f.prenom), fonction: f.fonction, equipe: n(f.equipe), matricule: n(f.matricule), telephone: n(f.telephone), email: f.email, cin: n(f.cin), adresse: n(f.adresse), dateNaissance: n(f.dateNaissance), dateEntree: n(f.dateEntree), typeContrat: n(f.typeContrat), contactUrgence: n(f.contactUrgence), note: n(f.note), actif: f.actif === "oui" };
       else body = { nom: f.nom, prenom: n(f.prenom), fonction: f.fonction, telephone: n(f.telephone), email: f.email, cin: n(f.cin), adresse: n(f.adresse), lieuTravailId: n(f.lieuTravailId), dateEntree: n(f.dateEntree), actif: f.actif === "oui" };
       if (!perso) body = { ...body, ...paiementPayload(pai) };
+      if (!membre && cooperativeId) body.cooperativeId = cooperativeId;
       return api<{ id: string }>(membre ? `membres/${type}/${membre.id}` : `membres/${type}`, { method: membre ? "PUT" : "POST", body: JSON.stringify(body) });
     },
     onSuccess: (r) => onDone(r.id),

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Building2, CheckCircle2, Handshake, XCircle } from "lucide-react";
-import { api } from "../../api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Building2, CheckCircle2, Handshake, RefreshCw, XCircle } from "lucide-react";
+import { api, post } from "../../api";
 import { useAuth } from "../../auth";
 import { PageHeader, QueryState } from "../../components/ui";
 import { TYPE_LIGNE } from "../reseau/types";
@@ -43,6 +43,16 @@ export function CoopV2Page() {
   const qs = isAdmin ? `?cooperativeId=${coopId}` : "";
   const parseQs = isAdmin ? `?cooperativeId=${parseCoopId || coopId}` : "";
   const set = (patch: Record<string, string>) => setParams({ ...Object.fromEntries(params), ...patch }, { replace: true });
+  const qc = useQueryClient();
+  const [adelyaMessage, setAdelyaMessage] = useState("");
+  const synchroniserAdelya = useMutation({
+    mutationFn: () => post<{ fidMember: string; fidMemberPayMg: string; dejaSynchronisee: boolean }>("coop-v2/adelya/synchroniser", { cooperativeId: coopId }),
+    onSuccess: (result) => {
+      setAdelyaMessage(result.dejaSynchronisee ? "Les deux comptes de cette coopérative sont déjà présents dans Adelya." : "Les comptes coopérative et paiement MG ont été synchronisés avec Adelya.");
+      qc.invalidateQueries({ queryKey: ["coop-v2"] });
+    },
+    onError: (error) => setAdelyaMessage((error as Error).message),
+  });
 
   const profil = useQuery({ queryKey: ["coop-v2", "profil", coopId, parseCoopId], queryFn: () => api<ProfilV2>(`coop-v2/profil${parseQs}`), enabled: !isAdmin || !!(parseCoopId || coopId) });
   const p = profil.data;
@@ -73,12 +83,18 @@ export function CoopV2Page() {
                   <div><dt className="text-neutral-500">Véhicules</dt><dd className="text-lg font-bold">{p.stats.vehicules}</dd></div>
                   <div><dt className="text-neutral-500">Chauffeurs actifs</dt><dd className="text-lg font-bold">{p.stats.chauffeurs}</dd></div>
                   <div><dt className="text-neutral-500">Lignes</dt><dd className="text-lg font-bold">{Object.values(p.stats.lignesParType).reduce((s, n) => s + (n ?? 0), 0)}</dd></div>
+                  <div><dt className="text-neutral-500">FidMember taxibrousse</dt><dd className="font-mono font-semibold">{p.fidMember ?? "Non synchronisé"}</dd></div>
+                  <div><dt className="text-neutral-500">ID de paiement MG</dt><dd className="font-mono font-semibold">{p.fidMemberPayMg ?? "Non synchronisé"}</dd></div>
                 </dl>
                 <span className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${p.venteEnLigne.active ? "bg-green-50 text-green-700" : "bg-neutral-100 text-neutral-500"}`}>
                   {p.venteEnLigne.active ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
                   Vente en ligne {p.venteEnLigne.active ? "active" : "inactive"}
                 </span>
+                {isAdmin && <button className="btn-ghost" disabled={synchroniserAdelya.isPending} onClick={() => synchroniserAdelya.mutate()} title="Synchroniser les comptes de cette coopérative avec Adelya">
+                  <RefreshCw className={`h-4 w-4 ${synchroniserAdelya.isPending ? "animate-spin" : ""}`} /> Synchroniser les comptes Adelya
+                </button>}
               </header>
+              {isAdmin && adelyaMessage && <p role="status" className="mb-4 rounded-lg bg-brand-soft px-3 py-2 text-sm text-brand-dark">{adelyaMessage}</p>}
               <nav className="mb-4 overflow-x-auto" aria-label="Onglets">
                 <div className="flex min-w-max gap-1 border-b border-neutral-200" role="tablist">
                   {ONGLETS.map(([k, l]) => (

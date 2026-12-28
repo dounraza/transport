@@ -5,7 +5,9 @@ export class ApiError extends Error {
 }
 
 export async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
-  const apiOrigin = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+  // En développement, toutes les requêtes passent par le proxy Vite vers localhost:4000.
+  // L'URL Render ne doit être utilisée qu'après un build de production.
+  const apiOrigin = import.meta.env.DEV ? "" : ((import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "");
   const res = await fetch(`${apiOrigin}/api/${path}`, {
     credentials: "include",
     ...init,

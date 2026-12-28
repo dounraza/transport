@@ -2,6 +2,8 @@ import type { LigneType } from "../reseau/types";
 
 export interface ProfilV2 {
   id: string;
+  fidMember?: string | null;
+  fidMemberPayMg?: string | null;
   name: string;
   sigle: string | null;
   type: string | null;

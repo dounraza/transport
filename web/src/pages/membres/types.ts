@@ -43,6 +43,7 @@ export interface MembreFiche {
   paiementTitulaire?: string | null;
   id: string;
   titulaire: "PROPRIETAIRE" | "CHAUFFEUR" | "MEMBRE" | "PERSONNEL";
+  fidMember?: string | null;
   nom: string;
   equipe?: string | null;
   matricule?: string | null;

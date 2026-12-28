@@ -220,6 +220,7 @@ export function MembresPage() {
         <Modal title={`Ajouter un ${cfg.singulier}`} onClose={() => setCreer(false)}>
           <MembreForm
             type={t}
+            cooperativeId={cooperativeId}
             onDone={(id) => {
               setCreer(false);
               qc.invalidateQueries({ queryKey: ["membres"] });

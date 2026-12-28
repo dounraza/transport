@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Camera, FileText, Upload } from "lucide-react";
-import { api } from "../../api";
+import { ArrowLeft, Camera, FileText, RefreshCw, Upload } from "lucide-react";
+import { api, post } from "../../api";
 import { useAuth } from "../../auth";
 import { Badge, QueryState, StatutBadge } from "../../components/ui";
 import { Field, Section } from "../vehiculesV2/tabs/shared";
@@ -47,6 +47,10 @@ export function MembreFichePage() {
     qc.invalidateQueries({ queryKey: ["membre", t, id] });
     qc.invalidateQueries({ queryKey: ["membres"] });
   };
+  const adelya = useMutation({
+    mutationFn: () => post<{ fidMember: string; company: string; dejaSynchronise: boolean; misAJour: boolean }>(`membres/${t}/${id}/adelya`, {}),
+    onSuccess: invalidate,
+  });
   const f = fiche.data;
   const photo = f ? (f.photo ?? f.photoUrl ?? null) : null;
   const fonction = f ? FONCTION_LABEL[f.fonction ?? "PROPRIETAIRE"] ?? f.fonction : "";
@@ -66,7 +70,18 @@ export function MembreFichePage() {
                 <div className="flex flex-wrap items-center gap-3">
                   <h1 className="text-2xl font-bold tracking-tight">{nomComplet(f)}</h1>
                   <StatutMembre s={statut} />
+                  {!perso && f.fidMember && <span className="text-xs text-neutral-500">FidMember : <span className="font-mono font-semibold text-neutral-800">{f.fidMember}</span></span>}
                 </div>
+                {!perso && canEdit && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    <button className="btn-ghost" onClick={() => adelya.mutate()} disabled={adelya.isPending} title="Synchroniser uniquement ce membre avec le FidMember taxibrousse de sa coopérative">
+                      <RefreshCw className={`h-4 w-4 ${adelya.isPending ? "animate-spin" : ""}`} />
+                      {adelya.isPending ? "Synchronisation du membre…" : "Synchroniser ce membre Adelya"}
+                    </button>
+                    {adelya.isError && <span role="alert" className="text-brand">{(adelya.error as Error).message}</span>}
+                    {adelya.isSuccess && <span className="text-green-700">{adelya.data.misAJour ? `Company mise à jour dans Adelya : ${adelya.data.company}.` : `Membre créé dans Adelya avec company : ${adelya.data.company}.`}</span>}
+                  </div>
+                )}
                 <p className="mt-1 text-sm text-neutral-500">{fonction}{f.equipe ? ` · ${f.equipe}` : ""}{f.matricule ? ` · matricule ${f.matricule}` : ""} · {f.telephone ?? "téléphone non renseigné"}</p>
               </div>
               <dl className="flex gap-6 text-sm">
